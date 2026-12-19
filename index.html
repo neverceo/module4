@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Модуль 4: тренажер</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<style>
+  *, *::before, *::after { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important; font-variant-numeric: tabular-nums; }
+  html, body { background: #0B0E11; margin: 0; }
+  .fade { animation: fadeIn .25s ease both; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+</style>
+</head>
+<body>
+<div id="root" class="min-h-[100dvh] flex flex-col justify-between w-full max-w-[460px] mx-auto bg-[#0B0E11] text-[#EAECEF] md:my-6 md:min-h-[calc(100dvh-3rem)] md:border md:border-[#2B3139] md:rounded-2xl"></div>
+
+<script>
+const STAGES = [
+  { tag: 'Японские свечи', skill: '1. Чтение свечи: тело и тени',
+    params: ['Таймфрейм: 1H', 'Нижняя тень: длинная'],
+    title: 'Что говорит свеча',
+    scenario: 'После падения цены на часовом графике появляется свеча с маленьким телом и очень длинной нижней тенью. Что это говорит о рынке?',
+    options: [
+      { t: 'Продавцы выдохлись, возможен разворот вверх', sub: 'Пин-бар после падения', ok: true, why: 'Длинная нижняя тень значит, что продавцы толкали цену вниз, но покупатели вернули её обратно. Это сигнал слабости продавцов, особенно рядом с уровнем.' },
+      { t: 'Продавцы усиливаются, падение продолжится', sub: 'Давление вниз', ok: false, why: 'Если бы продавцы доминировали, свеча закрылась бы у минимума. Здесь цена вернулась вверх от минимума.' },
+      { t: 'Рынок стоит, сигнала нет', sub: 'Маленькое тело', ok: false, why: 'Маленькое тело вместе с длинной тенью как раз и есть сигнал: за период была борьба, и покупатели победили.' },
+      { t: 'Нужно сразу открыть шорт', sub: 'Продолжить падение', ok: false, why: 'Шорт против такого сигнала рискован. К тому же входить стоит после закрытия свечи и с подтверждением от уровня.' } ] },
+
+  { tag: 'Мультитаймфрейм', skill: '2. Связка таймфреймов',
+    params: ['1D: восходящий тренд', '5m: красное поглощение'],
+    title: 'Старший таймфрейм главнее',
+    scenario: 'На дневном графике тренд вверх. На пятиминутном появилась красная свеча-поглощение. Как действовать?',
+    options: [
+      { t: 'Искать только лонги по тренду старшего таймфрейма', sub: 'Входить на откатах', ok: true, why: 'Старший таймфрейм задаёт направление, младший только точку входа. Красный сигнал на 5m в этом случае просто откат внутри роста.' },
+      { t: 'Открыть шорт по сигналу 5m', sub: 'Против тренда', ok: false, why: 'Сигнал на пятиминутке слабее дневного тренда. Шорт против роста чаще всего выбивается по стопу.' },
+      { t: 'Использовать только таймфрейм 5m', sub: 'Не смотреть старшие', ok: false, why: 'Без старшего таймфрейма не видно направления и главных уровней. Поэтому сигнал на 5m без контекста ненадёжен.' },
+      { t: 'Не торговать, пока не совпадут все таймфреймы', sub: 'Ждать идеального момента', ok: false, why: 'Все таймфреймы редко совпадают. Достаточно трёх: старший даёт направление, рабочий зону, младший вход.' } ] },
+
+  { tag: 'Рыночная структура', skill: '3. Максимумы и минимумы (HH, HL)',
+    params: ['Точки: 96 000 / 100 000', 'Точки: 97 500 / 102 000'],
+    title: 'Какая структура',
+    scenario: 'Цена сделала такие точки: минимум 96 000$, максимум 100 000$, минимум 97 500$, максимум 102 000$. Какая это структура и что искать?',
+    options: [
+      { t: 'Восходящая: искать лонги на откате к HL', sub: 'HH и HL', ok: true, why: 'Минимумы растут (96 000, потом 97 500), максимумы тоже (100 000, потом 102 000). Это связка HH и HL, то есть восходящий тренд. Входить удобнее на откате к последнему HL.' },
+      { t: 'Нисходящая: искать шорты', sub: 'LH и LL', ok: false, why: 'В нисходящем тренде максимумы и минимумы снижаются. Здесь все точки идут вверх.' },
+      { t: 'Боковик: торговать от границ', sub: 'Цена в диапазоне', ok: false, why: 'В боковике цена не обновляет ни максимумы, ни минимумы. Здесь же и те и другие обновляются.' },
+      { t: 'Структуры нет, вход наугад', sub: 'Мало данных', ok: false, why: 'Четырёх точек достаточно: они уже показывают рост. Вход наугад - это и есть главный источник потерь.' } ] },
+
+  { tag: 'Слом структуры', skill: '4. BOS и CHoCH',
+    params: ['Последний HL: 98 800.00', 'Закрытие: 98 400.00'],
+    title: 'Тренд ломается',
+    scenario: 'Восходящий тренд, последняя впадина (HL) стоит на 98 800$. Часовая свеча закрывается на 98 400$. Что это значит?',
+    options: [
+      { t: 'CHoCH: тренд, возможно, закончился, в лонги не заходим', sub: 'Закрытие ниже HL', ok: true, why: 'Покупатели перестали защищать последнюю впадину. Это первый признак разворота. Лонги лучше пока не открывать, а уже открытые стоит пересмотреть.' },
+      { t: 'BOS: тренд продолжается', sub: 'Подтверждение роста', ok: false, why: 'BOS в восходящем тренде - это пробой максимума вверх. Здесь цена закрылась ниже впадины, это обратный сигнал.' },
+      { t: 'Просто тень, игнорируем', sub: 'Не значимо', ok: false, why: 'Тень это прокол уровня и возврат. Здесь свеча именно закрылась ниже HL, это уже не тень.' },
+      { t: 'Сигнал докупать на просадке', sub: 'Усреднять лонг', ok: false, why: 'Докупать после слома структуры значит добавлять риск против возможного разворота. Лучше подождать подтверждения.' } ] }
+];
+
+const ICON_OK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0ECB81" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/></svg>';
+const ICON_BAD = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F6465D" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg>';
+const ICON_INFO = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#848E9C" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
+
+let step = 0, phase = 'pick', sel = null, answers = [];
+function shuffleAll() {
+  STAGES.forEach(st => {
+    const a = st.options;
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+  });
+}
+const root = document.getElementById('root');
+const BTN = 'w-full min-h-[48px] h-auto py-3 px-5 rounded-xl whitespace-normal text-center leading-snug text-[15px] font-semibold transition';
+
+function segments(done) {
+  return `<div class="flex gap-1.5 mt-3">${STAGES.map((_, i) =>
+    `<div class="h-[3px] flex-1 rounded-full ${i < done ? 'bg-[#F7A600]' : 'bg-[#2B3139]'}"></div>`).join('')}</div>`;
+}
+
+function renderStage() {
+  const st = STAGES[step];
+  const fbDone = phase === 'feedback';
+  const chosen = sel !== null ? st.options[sel] : null;
+  const done = step + (fbDone ? 1 : 0);
+
+  let fb = '';
+  if (fbDone) {
+    const ok = chosen.ok;
+    const head = ok ? 'Верно' : (chosen.alarm ? 'Средства утеряны навсегда' : 'Ошибка');
+    fb = `<div class="fade rounded-[10px] p-4 bg-[#1E2329] border ${ok ? 'border-[#0ECB81]' : 'border-[#F6465D]'}">
+      <div class="flex items-center gap-2 text-[15px] font-semibold ${ok ? 'text-[#0ECB81]' : 'text-[#F6465D]'}">${ok ? ICON_OK : ICON_BAD}<span>${head}</span></div>
+      <p class="mt-2 text-[14px] leading-[1.5] text-[#B7BDC6]">${chosen.why}</p></div>`;
+  }
+
+  root.innerHTML = `
+    <div>
+      <header class="px-5 pt-5 pb-4">
+        <div class="flex justify-between items-center text-[12px] font-medium tracking-wide text-[#848E9C]">
+          <span>МОДУЛЬ 4 • ЧТЕНИЕ ГРАФИКА</span><span>Шаг ${step + 1} из ${STAGES.length}</span>
+        </div>
+        ${segments(done)}
+      </header>
+      <main class="px-5 flex flex-col gap-3.5 fade">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-[#1E2329] px-3 py-2 text-[12px] text-[#B7BDC6]">
+          ${ICON_INFO}<span>${st.params[0]}</span><span class="text-[#474D57]">•</span><span>${st.params[1]}</span>
+        </div>
+        <section class="rounded-xl p-5 bg-[#161A1E] border border-[#2B3139]">
+          <span class="text-[12px] font-medium text-[#F7A600]">${st.tag}</span>
+          <h1 class="mt-1.5 text-[21px] font-semibold text-[#EAECEF] leading-snug">${st.title}</h1>
+          <p class="mt-2 text-[15px] leading-[1.5] text-[#848E9C]">${st.scenario}</p>
+        </section>
+        <div class="grid gap-2.5">
+          ${st.options.map((o, i) => {
+            let border = 'border-[#2B3139]';
+            if (fbDone) { if (o.ok) border = 'border-[#0ECB81]'; else if (i === sel) border = 'border-[#F6465D]'; }
+            else if (i === sel) border = 'border-[#F7A600]';
+            return `<button data-i="${i}" class="opt text-left p-4 rounded-[10px] bg-[#161A1E] border ${border} min-h-[60px] active:bg-[#1E2329]">
+              <span class="block text-[15px] font-medium text-[#EAECEF]">${o.t}</span>
+              <span class="block mt-0.5 text-[13px] text-[#848E9C]">${o.sub}</span></button>`;
+          }).join('')}
+        </div>
+        ${fb}
+      </main>
+    </div>
+    <footer class="px-5 pt-4 pb-6 mt-4">
+      <button id="cta" class="${BTN} ${sel === null && !fbDone ? 'bg-[#2B3139] text-[#707A8A]' : 'bg-[#F7A600] text-[#0B0E11] active:opacity-80'}">
+        ${fbDone ? (step === STAGES.length - 1 ? 'Посмотреть результат' : 'Дальше') : 'Подтвердить выбор'}
+      </button>
+    </footer>`;
+
+  if (!fbDone) root.querySelectorAll('.opt').forEach(b => b.onclick = () => { sel = +b.dataset.i; renderStage(); });
+  document.getElementById('cta').onclick = onCta;
+}
+
+function onCta() {
+  if (phase === 'pick') {
+    if (sel === null) return;
+    answers.push({ step, chosen: sel, ok: STAGES[step].options[sel].ok });
+    phase = 'feedback';
+    return renderStage();
+  }
+  step++; phase = 'pick'; sel = null;
+  if (step >= STAGES.length) return renderFinal();
+  renderStage();
+}
+
+function renderFinal() {
+  const total = STAGES.length;
+  const score = answers.filter(a => a.ok).length;
+  const pct = Math.round(score / total * 100);
+  const pctCls = pct >= 80 ? 'bg-[#0ECB81] text-[#0B0E11]' : 'bg-[#F6465D] text-[#0B0E11]';
+  const verdict = score === total ? 'База усвоена. Вы готовы к работе с реальным терминалом.'
+    : score >= total - 1 ? 'Почти готово. Разберите ошибку ниже перед стартом.'
+    : 'Есть пробелы. Разберите ошибки и пройдите модуль заново.';
+
+  const rows = STAGES.map((st, i) => {
+    const a = answers[i];
+    const correct = st.options.find(o => o.ok);
+    const status = a.ok
+      ? `<span class="flex items-center gap-1.5 text-[#0ECB81] text-[13px] font-medium">${ICON_OK}Освоено</span>`
+      : `<span class="flex items-center gap-1.5 text-[#F6465D] text-[13px] font-medium">${ICON_BAD}Ошибка</span>`;
+    const detail = a.ok ? '' : `<div class="pb-4 -mt-1 text-[13px] leading-[1.5]">
+        <p class="text-[#F6465D]">Ваш выбор: ${st.options[a.chosen].t}</p>
+        <p class="mt-1 text-[#0ECB81]">Правильно: ${correct.t}. ${correct.why}</p></div>`;
+    return `<div class="${i ? 'border-t border-[#2B3139]' : ''} px-4">
+      <div class="flex items-center justify-between gap-3 py-3.5">
+        <span class="text-[14px] text-[#EAECEF] leading-snug">${st.skill}</span>${status}</div>${detail}</div>`;
+  }).join('');
+
+  root.innerHTML = `
+    <div>
+      <header class="px-5 pt-5 pb-4 text-[12px] font-medium tracking-wide text-[#848E9C]">МОДУЛЬ 4 • РЕЗУЛЬТАТ</header>
+      <main class="px-5 flex flex-col gap-3.5 fade">
+        <section class="rounded-xl p-5 bg-[#161A1E] border border-[#2B3139]">
+          <span class="inline-block rounded px-2 py-1 text-[11px] font-semibold tracking-wide text-[#F7A600]" style="background:rgba(247,166,0,0.12)">МОДУЛЬ 4 ЗАВЕРШЕН</span>
+          <div class="mt-3 flex items-center gap-3">
+            <span class="text-[44px] font-bold leading-none text-[#EAECEF]">${score} / ${total}</span>
+            <span class="rounded px-2 py-1 text-[13px] font-semibold ${pctCls}">${pct}%</span>
+          </div>
+          <p class="mt-3 text-[14px] leading-[1.5] text-[#B7BDC6]">${verdict}</p>
+        </section>
+        <section class="rounded-xl bg-[#161A1E] border border-[#2B3139]">
+          <p class="px-4 pt-4 pb-1 text-[12px] font-medium tracking-wide text-[#848E9C]">ОСВОЕННЫЕ НАВЫКИ</p>
+          ${rows}
+        </section>
+      </main>
+    </div>
+    <footer class="px-5 pt-4 pb-6 mt-4 flex flex-col gap-3">
+      <div class="rounded-lg bg-[#1E2329] px-3.5 py-3 text-[13px] leading-snug text-[#B7BDC6]">
+        Доступ к реальному и демо-счету • Купоны на комиссии и стартовые бонусы для новых аккаунтов
+      </div>
+      <div class="flex flex-col gap-2.5">
+        <button id="retry" class="w-full min-h-[48px] h-auto py-3 px-5 rounded-xl whitespace-normal text-center leading-snug text-[15px] font-medium bg-[#1E2329] hover:bg-[#2B3139] border border-[#2B3139] text-[#EAECEF] transition">Перепройти тест</button>
+        <a href="https://www.bybit.com/invite?ref=JW6WR05" target="_blank" rel="noopener noreferrer"
+           class="${BTN} block bg-[#F7A600] text-[#0B0E11] active:opacity-80">Открыть счет на Bybit • Бонусы и скидка на комиссии</a>
+      </div>
+    </footer>`;
+  document.getElementById('retry').onclick = () => { step = 0; phase = 'pick'; sel = null; answers = []; shuffleAll(); renderStage(); };
+}
+
+shuffleAll();
+renderStage();
+</script>
+</body>
+</html>
